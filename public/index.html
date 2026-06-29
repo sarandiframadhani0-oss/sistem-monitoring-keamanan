@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Monitoring Keamanan - IoT Pro</title>
+    <!-- Google Font & Chart.js -->
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;600;700&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        :root {
+            --bg-deep: #05051a;
+            --bg-card: #11112b;
+            --aksen-cyan: #00f2ff;
+            --aksen-ungu: #7d40ff;
+            --teks-utama: #e1e1ff;
+            --teks-redup: #7171a7;
+            --bahaya: #ff3e3e;
+            --aman: #00ffa3;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            background: var(--bg-deep);
+            color: var(--teks-utama);
+            padding: 20px;
+            min-height: 100vh;
+        }
+
+        .container { max-width: 1200px; margin: 0 auto; }
+
+        /* Header */
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid #222244;
+            padding-bottom: 15px;
+            margin-bottom: 25px;
+        }
+        .header h1 { font-size: 1.3rem; font-weight: 700; color: var(--teks-utama); }
+        .status-badge { font-size: 0.7rem; background: rgba(0, 242, 255, 0.1); padding: 5px 12px; border-radius: 4px; color: var(--aksen-cyan); border: 1px solid #333377; }
+
+        /* Dashboard Grid */
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 15px;
+            margin-bottom: 15px;
+        }
+
+        .card {
+            background: var(--bg-card);
+            border-radius: 12px;
+            padding: 20px;
+            border: 1px solid #1e1e45;
+        }
+
+        .card-label { font-size: 0.75rem; color: var(--teks-redup); text-transform: uppercase; font-weight: 700; margin-bottom: 10px; display: block; }
+        .nilai-utama { font-size: 2.5rem; font-weight: 800; color: var(--aksen-cyan); display: flex; align-items: baseline; gap: 5px; }
+        .satuan { font-size: 1rem; color: var(--teks-redup); }
+
+        /* Grafik Area */
+        .chart-card { grid-column: span 3; grid-row: span 2; }
+        
+        /* Kontrol Buzzer Area */
+        .control-card { grid-column: span 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+
+        /* Switch Styling */
+        .switch { position: relative; display: inline-block; width: 55px; height: 28px; margin: 15px 0; }
+        .switch input { opacity: 0; width: 0; height: 0; }
+        .slider {
+            position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0;
+            background-color: #222; transition: .4s; border-radius: 34px; border: 1px solid #444;
+        }
+        .slider:before {
+            position: absolute; content: ""; height: 20px; width: 20px; left: 3px; bottom: 3px;
+            background-color: white; transition: .4s; border-radius: 50%;
+        }
+        input:checked + .slider { background-color: var(--aksen-ungu); box-shadow: 0 0 15px var(--aksen-ungu); }
+        input:checked + .slider:before { transform: translateX(27px); }
+
+        /* Tabel Area */
+        .tabel-container {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+            margin-top: 15px;
+        }
+
+        .tabel-box { background: var(--bg-card); border-radius: 12px; padding: 20px; border: 1px solid #1e1e45; }
+        .tabel-box h2 { font-size: 0.9rem; margin-bottom: 15px; display: flex; align-items: center; gap: 8px; }
+        
+        table { width: 100%; border-collapse: collapse; font-size: 0.8rem; }
+        th { text-align: left; padding: 12px; color: var(--teks-redup); border-bottom: 1px solid #222244; text-transform: uppercase; }
+        td { padding: 12px; border-bottom: 1px solid #16163a; color: var(--teks-utama); }
+        
+        /* Badges */
+        .pill { padding: 3px 8px; border-radius: 4px; font-weight: bold; font-size: 0.7rem; }
+        .pill-aman { background: rgba(0, 255, 163, 0.1); color: var(--aman); }
+        .pill-bahaya { background: rgba(255, 62, 62, 0.1); color: var(--bahaya); }
+
+        .btn-sync {
+            grid-column: span 4; background: transparent; border: 1px solid #333377;
+            color: var(--aksen-cyan); padding: 10px; cursor: pointer; border-radius: 8px;
+            font-weight: 700; margin-top: 10px; transition: 0.3s; width: 100%;
+        }
+        .btn-sync:hover { background: var(--aksen-cyan); color: var(--bg-deep); }
+
+        @media (max-width: 900px) {
+            .grid, .tabel-container { grid-template-columns: 1fr; }
+            .chart-card { grid-column: span 1; }
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="header">
+        <h1>SISTEM MONITORING KEAMANAN RUANGAN</h1>
+        <div class="status-badge">SENSOR STATUS: AKTIF</div>
+    </div>
+
+    <div class="grid">
+        <!-- Metrik Jarak -->
+        <div class="card">
+            <span class="card-label">Jarak Saat Ini</span>
+            <div class="nilai-utama"><span id="jarak">--</span><span class="satuan">cm</span></div>
+            <p style="font-size: 0.7rem; color: var(--teks-redup); margin-top: 5px;">Deteksi Ultrasonik Real-time</p>
+        </div>
+
+        <!-- Metrik Update -->
+        <div class="card">
+            <span class="card-label">Update Terakhir</span>
+            <div id="waktu" style="font-size: 1.1rem; font-weight: 600; color: var(--aksen-ungu);">--:--:--</div>
+            <p style="font-size: 0.7rem; color: var(--teks-redup); margin-top: 5px;">Sinkronisasi Server ESP32</p>
+        </div>
+
+        <!-- Kontrol Buzzer -->
+        <div class="card control-card">
+            <span class="card-label">Kontrol Alarm (Buzzer)</span>
+            <label class="switch">
+                <input type="checkbox" id="toggleBuzzer" checked onchange="toggleBuzzerControl()">
+                <span class="slider"></span>
+            </label>
+            <div id="status-buzzer" style="font-weight: 700; font-size: 0.8rem; color: var(--aman);">MODE: OTOMATIS</div>
+        </div>
+
+        <!-- Info Tambahan -->
+        <div class="card">
+            <span class="card-label">Keamanan Data</span>
+            <div style="margin-top: 10px;">
+                <span class="pill pill-aman" style="display: inline-block; margin-bottom: 5px;">TERENKRIPSI</span>
+                <span class="pill pill-aman" style="background: rgba(125, 64, 255, 0.1); color: var(--aksen-ungu);">API AKTIF</span>
+            </div>
+        </div>
+
+        <!-- Grafik Utama -->
+        <div class="card chart-card">
+            <span class="card-label">Grafik Tren Jarak (Real-time)</span>
+            <div style="height: 300px;"><canvas id="mainChart"></canvas></div>
+        </div>
+    </div>
+
+    <button class="btn-sync" onclick="ambilData()">🔄 SINKRONISASI DATA MANUAL</button>
+
+    <div class="tabel-container">
+        <!-- Tabel Riwayat Bahaya -->
+        <div class="tabel-box">
+            <h2 style="color: var(--bahaya);">🚨 RIWAYAT BAHAYA (JARAK ≤ 3CM)</h2>
+            <table>
+                <thead>
+                    <tr>
+                        <th>#</th>
+                        <th>Jarak</th>
+                        <th>Waktu Kejadian</th>
+                    </tr>
+                </thead>
+                <tbody id="tabel-bahaya">
+                    <tr><td colspan="3" style="text-align:center; color: var(--teks-redup);">Memuat data bahaya...</td></tr>
+                </tbody>
+            </table>
+        </div>
+
+        <!-- Tabel Log Aktivitas (Semua Data) -->
+        <div class="tabel-box">
+            <h2 style="color: var(--aksen-cyan);">📋 LOG AKTIVITAS (SEMUA DATA)</h2>
+            <table>
+                <thead>
+                    <tr>
+                        <th>Jarak</th>
+                        <th>Status</th>
+                        <th>Waktu</th>
+                    </tr>
+                </thead>
+                <tbody id="tabel-data">
+                    <tr><td colspan="3" style="text-align:center; color: var(--teks-redup);">Memuat log data...</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<script>
+    // Konfigurasi API - Update dengan URL production nanti
+    const API_BASE = window.location.origin;
+    const API_SENSOR  = API_BASE + '/api/get_sensor.php?limit=20';
+    const API_CONTROL = API_BASE + '/api/device_control.php';
+    const API_BAHAYA  = API_BASE + '/api/get_sensor.php?limit=20&status=bahaya';
+
+    // Inisialisasi Grafik
+    const ctx = document.getElementById('mainChart').getContext('2d');
+    const mainChart = new Chart(ctx, {
+        type: 'line',
+        data: {
+            labels: [],
+            datasets: [{
+                label: 'Jarak (cm)',
+                data: [],
+                borderColor: '#00f2ff',
+                backgroundColor: 'rgba(0, 242, 255, 0.05)',
+                borderWidth: 3,
+                fill: true,
+                tension: 0.4,
+                pointRadius: 2
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: {
+                x: { ticks: { display: false }, grid: { display: false } },
+                y: { ticks: { color: '#7171a7' }, grid: { color: '#1e1e45' } }
+            }
+        }
+    });
+
+    async function ambilData() {
+        try {
+            // 1. Ambil Semua Data
+            const res = await fetch(API_SENSOR);
+            const json = await res.json();
+
+            if (json.status === 'success' && json.data.length > 0) {
+                const latest = json.data[0];
+                document.getElementById('jarak').innerText = parseFloat(latest.distance).toFixed(1);
+                document.getElementById('waktu').innerText = latest.created_at;
+
+                // Update Grafik
+                const reversedData = [...json.data].reverse();
+                mainChart.data.labels = reversedData.map(d => d.created_at.split(' ')[1]);
+                mainChart.data.datasets[0].data = reversedData.map(d => d.distance);
+                mainChart.update();
+
+                // Update Tabel Semua Data
+                const tbody = document.getElementById('tabel-data');
+                tbody.innerHTML = '';
+                json.data.forEach(row => {
+                    const statusClass = row.status === 'aman' ? 'pill-aman' : 'pill-bahaya';
+                    tbody.innerHTML += `
+                        <tr>
+                            <td style="font-weight:700">${parseFloat(row.distance).toFixed(1)} cm</td>
+                            <td><span class="pill ${statusClass}">${row.status.toUpperCase()}</span></td>
+                            <td style="color:var(--teks-redup)">${row.created_at}</td>
+                        </tr>`;
+                });
+            }
+
+            // 2. Ambil Riwayat Bahaya
+            const resBahaya = await fetch(API_BAHAYA);
+            const jsonBahaya = await resBahaya.json();
+            const tbodyBahaya = document.getElementById('tabel-bahaya');
+            
+            if (jsonBahaya.status === 'success' && jsonBahaya.data.length > 0) {
+                tbodyBahaya.innerHTML = '';
+                jsonBahaya.data.forEach((row, i) => {
+                    tbodyBahaya.innerHTML += `
+                        <tr>
+                            <td style="color:var(--teks-redup)">#${i+1}</td>
+                            <td style="color:var(--bahaya); font-weight:700">${parseFloat(row.distance).toFixed(1)} cm</td>
+                            <td>${row.created_at}</td>
+                        </tr>`;
+                });
+            } else {
+                tbodyBahaya.innerHTML = '<tr><td colspan="3" style="text-align:center; color:var(--teks-redup);">Belum ada riwayat bahaya</td></tr>';
+            }
+
+        } catch (err) { console.error("Error ambil data:", err); }
+    }
+
+    async function toggleBuzzerControl() {
+        const toggle = document.getElementById('toggleBuzzer');
+        const statusEl = document.getElementById('status-buzzer');
+        const command = toggle.checked ? 'buzzer_on' : 'buzzer_off';
+
+        try {
+            const formData = new FormData();
+            formData.append('command', command);
+            await fetch(API_CONTROL, { method: 'POST', body: formData });
+            
+            if(toggle.checked) {
+                statusEl.innerText = "MODE: OTOMATIS";
+                statusEl.style.color = "var(--aman)";
+            } else {
+                statusEl.innerText = "MODE: ALARM AKTIF";
+                statusEl.style.color = "var(--bahaya)";
+            }
+        } catch (err) { console.error(err); }
+    }
+
+    setInterval(ambilData, 3000);
+    ambilData();
+</script>
+
+</body>
+</html>
